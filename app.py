@@ -188,4 +188,3 @@ st.download_button(
     file_name="scenarios.csv",
     mime="text/csv",
 )
-)
