@@ -34,8 +34,8 @@ st.markdown(
             background: #12202B;
             color: #F3ECE0;
             padding: 28px 32px;
-            border-radius: 18px 18px 4px 4px;
-            margin-bottom: 0;
+            border-radius: 18px;
+            margin-bottom: 20px;
         }
         .hero-kicker {
             font-family: 'IBM Plex Mono', monospace;
@@ -56,14 +56,6 @@ st.markdown(
             color: #DDD3BE;
             font-size: 0.95rem;
             margin: 0;
-        }
-        .ticket-box {
-            background: #FBF7EE;
-            border: 1px solid rgba(22, 36, 48, 0.14);
-            border-top: 2px dotted rgba(22, 36, 48, 0.45);
-            border-radius: 0 0 18px 18px;
-            padding: 22px 26px;
-            margin-bottom: 24px;
         }
         [data-testid="stMetric"] {
             background-color: #FBF7EE;
@@ -113,7 +105,6 @@ with st.sidebar:
 
 metrics = calc_newsvendor(price, cost, salvage, mean_d, std_d, stock)
 
-st.markdown('<div class="ticket-box">', unsafe_allow_html=True)
 order_qty = st.slider(
     "Объём заказа для проверки сценариев",
     min_value=0.0,
@@ -124,14 +115,26 @@ order_qty = st.slider(
 sim = simulate_scenarios(order_qty + stock, price, cost, salvage, mean_d, std_d)
 
 c1, c2, c3, c4 = st.columns(4)
-c1.metric("Оптимальный дозаказ", f"{metrics['optimal_order']:.0f} шт.")
-c2.metric("Ожидаемая прибыль", f"{sim['mean_profit']:.0f}")
-c3.metric("Средний остаток", f"{sim['mean_leftover']:.1f} шт.")
+c1.metric(
+    "Оптимальный дозаказ",
+    f"{metrics['optimal_order']:.0f} шт.",
+    help="Рекомендуемый объём закупки с учётом текущего остатка и критического отношения Newsvendor.",
+)
+c2.metric(
+    "Ожидаемая прибыль",
+    f"{sim['mean_profit']:.0f}",
+    help="Средняя прибыль по результатам симуляции Монте-Карло.",
+)
+c3.metric(
+    "Средний остаток",
+    f"{sim['mean_leftover']:.1f} шт.",
+    help="Среднее число непроданных единиц, уходящих в уценку или списание.",
+)
 c4.metric(
     "Точка безубыточности",
     "∞" if np.isinf(metrics["break_even_units"]) else f"{metrics['break_even_units']:.1f} шт.",
+    help="Теоретический минимум продаж без учёта непроданных остатков (cost / (price - salvage)). Реальный риск смотрите в таблице P10/P50/P90.",
 )
-st.markdown("</div>", unsafe_allow_html=True)
 
 grid_q = np.linspace(0, max(mean_d * 2.2, 60), 60)
 expected_profits = [
@@ -165,6 +168,12 @@ fig.update_layout(
     margin=dict(l=20, r=20, t=30, b=20),
 )
 st.plotly_chart(fig, use_container_width=True)
+
+st.markdown("### Сценарии прибыли и выгрузка")
+st.caption(
+    "P10 — пессимистичный сценарий (10% худших симуляций), P50 — медиана, P90 — оптимистичный. "
+    "CSV удобно сохранить для отчёта или таблицы в Excel."
+)
 
 df_summary = pd.DataFrame(
     {
