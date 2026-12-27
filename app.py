@@ -10,7 +10,11 @@ st.set_page_config(
     page_icon="🗞️",
     layout="wide",
 )
-
+# Временная попытка верификации для Google Search Console
+st.markdown(
+    '<meta name="google-site-verification" content="EewyhD2G35oLkOOrpu0sLf86Hpnx82RFYeYczYx6fVo" />',
+    unsafe_allow_html=True,
+)
 st.markdown(
     """
     <style>
