@@ -184,7 +184,8 @@ df_summary = pd.DataFrame(
 st.dataframe(df_summary, use_container_width=True)
 st.download_button(
     "Скачать сценарии (CSV)",
-    data=df_summary.to_csv(index=False).encode("utf-8"),
+    data=df_summary.to_csv(index=False).encode("utf-8-sig"),
     file_name="scenarios.csv",
     mime="text/csv",
+)
 )
