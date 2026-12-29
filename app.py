@@ -6,74 +6,154 @@ import streamlit as st
 from model import calc_newsvendor, simulate_scenarios
 
 st.set_page_config(
-    page_title="Sonder Stock — Калькулятор заказа",
-    page_icon="🗞️",
+    page_title="Sonder Stock · Advisory Inventory Model",
+    page_icon="◆",
     layout="wide",
 )
+
+PRESETS = {
+    "Базовый ритейл": {
+        "price": 1000.0,
+        "cost": 600.0,
+        "salvage": 200.0,
+        "stock": 0.0,
+        "mean_d": 120,
+        "std_d": 30,
+    },
+    "Скоропорт / фрукты": {
+        "price": 900.0,
+        "cost": 550.0,
+        "salvage": 100.0,
+        "stock": 15.0,
+        "mean_d": 160,
+        "std_d": 45,
+    },
+    "Сезон / обувь": {
+        "price": 18000.0,
+        "cost": 9500.0,
+        "salvage": 5500.0,
+        "stock": 4.0,
+        "mean_d": 45,
+        "std_d": 16,
+    },
+}
+
+if "price" not in st.session_state:
+    st.session_state.update(PRESETS["Базовый ритейл"])
+    st.session_state.active_preset = "Базовый ритейл"
+
+
+def apply_preset(name: str) -> None:
+    st.session_state.update(PRESETS[name])
+    st.session_state.active_preset = name
+
 
 st.markdown(
     """
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap');
 
         .stApp {
-            background-color: #F3ECE0;
-            color: #162430;
-            font-family: 'Inter', sans-serif;
+            background-color: #F4F5F7;
+            color: #162032;
+            font-family: 'Inter', -apple-system, sans-serif;
         }
         .block-container {
-            max-width: 1080px;
-            padding-top: 1.5rem;
+            max-width: 1160px;
+            padding-top: 1.25rem;
             padding-bottom: 3rem;
         }
         section[data-testid="stSidebar"] {
-            background-color: #E7DEC9;
-            border-right: 1px dashed rgba(22, 36, 48, 0.35);
+            background-color: #0F1C2E;
+            border-right: 1px solid #1E324D;
         }
-        .hero-card {
-            background: #12202B;
-            color: #F3ECE0;
+        section[data-testid="stSidebar"] * {
+            color: #E5E7EB;
+        }
+        .hero-box {
+            background: linear-gradient(125deg, #0D1B2A 0%, #162B44 62%, #1F3A52 100%);
+            border: 1px solid #28415E;
+            border-radius: 14px;
             padding: 28px 32px;
-            border-radius: 18px;
-            margin-bottom: 20px;
+            margin-bottom: 18px;
+            color: #FFFFFF;
         }
         .hero-kicker {
-            font-family: 'IBM Plex Mono', monospace;
-            font-size: 0.75rem;
-            letter-spacing: 0.16em;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            letter-spacing: 0.12em;
             text-transform: uppercase;
-            color: #C9B99A;
+            color: #D4A24C;
             margin-bottom: 8px;
         }
         .hero-title {
             font-family: 'Cormorant Garamond', Georgia, serif;
-            font-size: 2.5rem;
-            line-height: 1.05;
-            margin: 0 0 8px 0;
+            font-size: 2.35rem;
             font-weight: 700;
+            line-height: 1.08;
+            margin: 0 0 10px 0;
+            color: #FFFFFF;
         }
         .hero-sub {
-            color: #DDD3BE;
+            font-size: 0.96rem;
+            line-height: 1.5;
+            color: #CBD5E1;
+            max-width: 720px;
+            margin: 0;
+        }
+        .step-card {
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-top: 3px solid #C59B43;
+            border-radius: 10px;
+            padding: 14px 16px;
+            height: 100%;
+        }
+        .step-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            color: #9A7324;
+            font-weight: 600;
+        }
+        .step-title {
+            font-weight: 600;
             font-size: 0.95rem;
+            color: #0F1C2E;
+            margin: 4px 0;
+        }
+        .step-desc {
+            font-size: 0.84rem;
+            color: #475569;
             margin: 0;
         }
         [data-testid="stMetric"] {
-            background-color: #FBF7EE;
-            border: 1px solid rgba(22, 36, 48, 0.16);
-            border-radius: 12px;
+            background-color: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-left: 4px solid #0F1C2E;
+            border-radius: 10px;
             padding: 14px 16px;
         }
         [data-testid="stMetricLabel"] {
-            font-family: 'IBM Plex Mono', monospace;
-            font-size: 0.72rem;
-            text-transform: uppercase;
-            letter-spacing: 0.08em;
-            color: #5C6770;
+            font-size: 0.76rem;
+            color: #64748B;
+            font-weight: 500;
         }
         [data-testid="stMetricValue"] {
-            font-family: 'Cormorant Garamond', Georgia, serif;
-            font-size: 2rem;
-            color: #12202B;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.5rem;
+            color: #0F1C2E;
+        }
+        .stButton > button {
+            border-radius: 8px;
+            border: 1px solid #C59B43;
+            background: #0F1C2E;
+            color: #F8FAFC;
+            font-weight: 500;
+        }
+        .stButton > button:hover {
+            background: #C59B43;
+            color: #0F1C2E;
+            border-color: #C59B43;
         }
     </style>
     """,
@@ -82,109 +162,141 @@ st.markdown(
 
 st.markdown(
     """
-    <div class="hero-card">
-        <div class="hero-kicker">Newsvendor · Monte Carlo · Inventory Ledger</div>
-        <div class="hero-title">What stock should we keep today?</div>
-        <div class="hero-sub">Калькулятор оптимального заказа, остатков и списаний для малого бизнеса</div>
+    <div class="hero-box">
+        <div class="hero-kicker">Sonder Stock · Decision Advisory</div>
+        <h1 class="hero-title">Structured Inventory & Risk Planning</h1>
+        <p class="hero-sub">
+            Модель Newsvendor и симуляция Монте-Карло для расчёта оптимального заказа,
+            контроля списаний и оценки сценариев прибыли в рознице.
+        </p>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
+# Быстрые пресеты под разные категории товаров
+st.caption("Готовые сценарии для быстрой проверки:")
+p_cols = st.columns(len(PRESETS))
+for col, name in zip(p_cols, PRESETS.keys()):
+    label = f"● {name}" if st.session_state.get("active_preset") == name else name
+    col.button(label, key=f"preset_{name}", use_container_width=True, on_click=apply_preset, args=(name,))
+
 with st.sidebar:
     st.markdown("### Параметры товара")
-    price = st.number_input("Цена продажи", min_value=1.0, value=1000.0, step=50.0)
-    cost = st.number_input("Цена закупки", min_value=0.0, value=600.0, step=50.0)
-    salvage = st.number_input("Цена списания / уценки", min_value=0.0, value=200.0, step=50.0)
-    stock = st.number_input("Уже есть на остатке", min_value=0.0, value=0.0, step=5.0)
+    price = st.number_input("Цена продажи", min_value=1.0, key="price", step=50.0)
+    cost = st.number_input("Цена закупки", min_value=0.0, key="cost", step=50.0)
+    salvage = st.number_input("Уценка / списание", min_value=0.0, key="salvage", step=50.0)
+    stock = st.number_input("Остаток на полке", min_value=0.0, key="stock", step=5.0)
 
     st.divider()
-    st.markdown("### Спрос")
-    mean_d = st.slider("Средний спрос за период", 10, 500, 120, step=5)
-    std_d = st.slider("Разброс спроса (σ)", 1, 200, 30, step=5)
+    st.markdown("### Профиль спроса")
+    mean_d = st.slider("Средний спрос", 10, 500, key="mean_d", step=5)
+    std_d = st.slider("Разброс (σ)", 1, 200, key="std_d", step=5)
 
 metrics = calc_newsvendor(price, cost, salvage, mean_d, std_d, stock)
 
-order_qty = st.slider(
-    "Объём заказа для проверки сценариев",
-    min_value=0.0,
-    max_value=float(max(mean_d * 2.5, 50)),
-    value=float(round(metrics["optimal_order"], 1)),
-    step=1.0,
-)
-sim = simulate_scenarios(order_qty + stock, price, cost, salvage, mean_d, std_d)
-
-c1, c2, c3, c4 = st.columns(4)
-c1.metric(
-    "Оптимальный дозаказ",
-    f"{metrics['optimal_order']:.0f} шт.",
-    help="Рекомендуемый объём закупки с учётом текущего остатка и критического отношения Newsvendor.",
-)
-c2.metric(
-    "Ожидаемая прибыль",
-    f"{sim['mean_profit']:.0f}",
-    help="Средняя прибыль по результатам симуляции Монте-Карло.",
-)
-c3.metric(
-    "Средний остаток",
-    f"{sim['mean_leftover']:.1f} шт.",
-    help="Среднее число непроданных единиц, уходящих в уценку или списание.",
-)
-c4.metric(
-    "Точка безубыточности",
-    "∞" if np.isinf(metrics["break_even_units"]) else f"{metrics['break_even_units']:.1f} шт.",
-    help="Теоретический минимум продаж без учёта непроданных остатков (cost / (price - salvage)). Реальный риск смотрите в таблице P10/P50/P90.",
+tab_calc, tab_scenarios, tab_assistant = st.tabs(
+    ["Обзор и расчёт", "Сценарии и экспорт", "Помощник"]
 )
 
-grid_q = np.linspace(0, max(mean_d * 2.2, 60), 60)
-expected_profits = [
-    simulate_scenarios(q, price, cost, salvage, mean_d, std_d, n_sim=800)["mean_profit"]
-    for q in grid_q
-]
-
-fig = go.Figure()
-fig.add_trace(
-    go.Scatter(
-        x=grid_q,
-        y=expected_profits,
-        mode="lines",
-        name="Ожидаемая прибыль",
-        line=dict(width=3, color="#12202B"),
+with tab_calc:
+    s1, s2, s3 = st.columns(3)
+    s1.markdown(
+        '<div class="step-card"><div class="step-num">01 · CRITICAL RATIO</div>'
+        '<div class="step-title">Баланс дефицита и остатка</div>'
+        '<p class="step-desc">Сравнивает упущенную маржу с убытком от уценки.</p></div>',
+        unsafe_allow_html=True,
     )
-)
-fig.add_vline(
-    x=metrics["optimal_total_stock"],
-    line_dash="dash",
-    line_color="#9C6B30",
-    annotation_text="Оптимум",
-)
-fig.update_layout(
-    paper_bgcolor="#FBF7EE",
-    plot_bgcolor="#FBF7EE",
-    font=dict(color="#162430"),
-    xaxis_title="Итоговый запас (шт.)",
-    yaxis_title="Средняя прибыль",
-    height=390,
-    margin=dict(l=20, r=20, t=30, b=20),
-)
-st.plotly_chart(fig, use_container_width=True)
+    s2.markdown(
+        '<div class="step-card"><div class="step-num">02 · MONTE CARLO</div>'
+        '<div class="step-title">2000 реализаций спроса</div>'
+        '<p class="step-desc">Проверяет средний остаток и устойчивость прибыли.</p></div>',
+        unsafe_allow_html=True,
+    )
+    s3.markdown(
+        '<div class="step-card"><div class="step-num">03 · DECISION</div>'
+        '<div class="step-title">Рекомендация к закупке</div>'
+        '<p class="step-desc">Учитывает текущий остаток на полке перед заказом.</p></div>',
+        unsafe_allow_html=True,
+    )
 
-st.markdown("### Сценарии прибыли и выгрузка")
-st.caption(
-    "P10 — пессимистичный сценарий (10% худших симуляций), P50 — медиана, P90 — оптимистичный. "
-    "CSV удобно сохранить для отчёта или таблицы в Excel."
-)
+    st.write("")
+    order_qty = st.slider(
+        "Объём дозаказа для проверки",
+        min_value=0.0,
+        max_value=float(max(mean_d * 2.5, 50)),
+        value=float(round(metrics["optimal_order"], 1)),
+        step=1.0,
+    )
 
-df_summary = pd.DataFrame(
-    {
-        "Сценарий": ["Пессимистичный (P10)", "Базовый (P50)", "Оптимистичный (P90)"],
-        "Прибыль": [sim["p10_profit"], sim["p50_profit"], sim["p90_profit"]],
-    }
-)
-st.dataframe(df_summary, use_container_width=True)
-st.download_button(
-    "Скачать сценарии (CSV)",
-    data=df_summary.to_csv(index=False).encode("utf-8-sig"),
-    file_name="scenarios.csv",
-    mime="text/csv",
-)
+    sim = simulate_scenarios(order_qty + stock, price, cost, salvage, mean_d, std_d)
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Рекомендуемый дозаказ", f"{metrics['optimal_order']:.0f} шт.")
+    c2.metric("Ожидаемая прибыль", f"{sim['mean_profit']:,.0f}".replace(",", " "))
+    c3.metric("Средний остаток", f"{sim['mean_leftover']:.1f} шт.")
+    c4.metric(
+        "Порог на ед.",
+        "∞" if np.isinf(metrics["break_even_units"]) else f"{metrics['break_even_units']:.1f} шт.",
+    )
+
+    grid_q = np.linspace(0, max(mean_d * 2.2, 60), 60)
+    expected_profits = [
+        simulate_scenarios(q, price, cost, salvage, mean_d, std_d, n_sim=800)["mean_profit"]
+        for q in grid_q
+    ]
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatter(
+            x=grid_q,
+            y=expected_profits,
+            mode="lines",
+            name="Ожидаемая прибыль",
+            line=dict(width=2.6, color="#0F1C2E"),
+        )
+    )
+    fig.add_vline(
+        x=metrics["optimal_total_stock"],
+        line_dash="dash",
+        line_color="#C59B43",
+        annotation_text="Оптимум",
+        annotation_position="top left",
+    )
+    fig.update_layout(
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FFFFFF",
+        font=dict(color="#0F1C2E", family="Inter, sans-serif"),
+        xaxis=dict(title="Итоговый запас (шт.)", gridcolor="#EEF2F6"),
+        yaxis=dict(title="Средняя прибыль", gridcolor="#EEF2F6"),
+        height=390,
+        margin=dict(l=20, r=20, t=30, b=20),
+    )
+    st.plotly_chart(fig, use_container_width=True)
+
+with tab_scenarios:
+    order_qty_tab = float(round(metrics["optimal_order"], 1))
+    sim_tab = simulate_scenarios(order_qty_tab + stock, price, cost, salvage, mean_d, std_d)
+    df_summary = pd.DataFrame(
+        {
+            "Сценарий": ["Пессимистичный (P10)", "Базовый (P50)", "Оптимистичный (P90)"],
+            "Прибыль": [
+                round(sim_tab["p10_profit"], 0),
+                round(sim_tab["p50_profit"], 0),
+                round(sim_tab["p90_profit"], 0),
+            ],
+        }
+    )
+    st.dataframe(df_summary, use_container_width=True, hide_index=True)
+    st.download_button(
+        "Скачать CSV (Excel-friendly)",
+        data=df_summary.to_csv(index=False, sep=";").encode("utf-8-sig"),
+        file_name="scenarios.csv",
+        mime="text/csv",
+    )
+
+with tab_assistant:
+    st.info(
+        "Следующий шаг: подключим сюда авторазбор ваших текущих цифр (сравнение «ваш заказ vs оптимум») "
+        "и опциональный чат с ИИ."
+    )
