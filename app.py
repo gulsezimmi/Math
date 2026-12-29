@@ -626,7 +626,7 @@ with tab_assistant:
 
                 client = genai.Client(api_key=api_key)
                 resp = client.models.generate_content(
-                    model="gemini-2.5-flash",
+                    model="models/gemini-3.5-flash-lite",
                     contents=(
                         f"{role_instruction} Отвечай кратко и по делу на русском.\n"
                         f"Контекст: {context}\nВопрос: {prompt}"
