@@ -371,8 +371,61 @@ with tab_assistant:
         f"Входные данные: цена {price:.0f}, закупка {cost:.0f}, уценка {salvage:.0f}, "
         f"остаток {stock:.0f}, спрос {mean_d} ± {std_d}."
     )
-    if "GEMINI_API_KEY" not in st.secrets:
+
+    api_key = st.secrets.get("GEMINI_API_KEY", "")
+    if not api_key:
         st.info(
             "Для живого ИИ-чата добавьте `GEMINI_API_KEY` в Settings → Secrets на Streamlit Cloud. "
             "Авторазбор выше работает без ключей."
         )
+    else:
+        if "assistant_messages" not in st.session_state:
+            st.session_state.assistant_messages = []
+
+        q_cols = st.columns(3)
+        quick_prompts = [
+            "Объясни риск списаний на этих цифрах",
+            "Что будет, если спрос упадёт на 20%?",
+            "Как коротко ответить жюри про допущения модели?",
+        ]
+        pending_prompt = None
+        for col, qp in zip(q_cols, quick_prompts):
+            if col.button(qp, key=f"qp_{qp}", width="stretch"):
+                pending_prompt = qp
+
+        for msg in st.session_state.assistant_messages:
+            with st.chat_message(msg["role"]):
+                st.markdown(msg["content"])
+
+        user_msg = st.chat_input("Задайте вопрос по расчёту, модели или защите...")
+        prompt = user_msg or pending_prompt
+
+        if prompt:
+            st.session_state.assistant_messages.append({"role": "user", "content": prompt})
+            with st.chat_message("user"):
+                st.markdown(prompt)
+
+            context = (
+                f"Параметры: цена={price}, закупка={cost}, уценка={salvage}, "
+                f"остаток={stock}, спрос={mean_d}±{std_d}, дозаказ={order_qty}, "
+                f"оптимум={metrics['optimal_order']:.0f}, ср.прибыль={sim['mean_profit']:.0f}, "
+                f"ср.остаток={sim['mean_leftover']:.1f}."
+            )
+            try:
+                from google import genai
+
+                client = genai.Client(api_key=api_key)
+                resp = client.models.generate_content(
+                    model="gemini-2.5-flash",
+                    contents=(
+                        "Ты аналитик по управлению запасами. Отвечай кратко и по делу на русском. "
+                        f"Контекст расчёта: {context}\nВопрос: {prompt}"
+                    ),
+                )
+                reply = resp.text or "Не удалось получить текст ответа."
+            except Exception as exc:
+                reply = f"Ошибка запроса к Gemini: {exc}"
+
+            st.session_state.assistant_messages.append({"role": "assistant", "content": reply})
+            with st.chat_message("assistant"):
+                st.markdown(reply)
