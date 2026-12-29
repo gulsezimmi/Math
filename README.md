@@ -2,7 +2,7 @@
 
 Интерактивный инструмент для расчёта оптимального заказа, оценки рисков списаний и мульти-SKU планирования в рознице.
 
-- **Live App:** https://newsvendor-math-kz.streamlit.app
+- **Live App:** https://gulsezimmi.github.io/Math/
 - **Модель:** Critical Ratio $Q^* = F^{-1}\left(\frac{p - c}{p - s}\right)$ с учётом остатка на полке + симуляция Монте-Карло.
 
 ## О проекте и команде
