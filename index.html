@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sonder Stock — Интерактивный калькулятор Newsvendor и запасов</title>
+  <meta name="description" content="Бесплатный интерактивный калькулятор оптимального заказа по модели Newsvendor и симуляции Монте-Карло для розницы, оценки рисков списаний и мульти-SKU планирования." />
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #F4F5F7; color: #111827; }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 36px 20px 64px; }
+    .hero { background: linear-gradient(125deg, #0D1B2A, #162B44); color: #fff; border-radius: 14px; padding: 32px; }
+    .kicker { color: #D4A24C; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 600; }
+    h1 { margin: 8px 0 12px; font-size: 36px; line-height: 1.15; }
+    .btn { display: inline-block; margin-top: 16px; background: #C59B43; color: #0F1C2E; text-decoration: none; font-weight: 700; padding: 12px 20px; border-radius: 8px; }
+    .grid { display: grid; gap: 16px; margin-top: 24px; }
+    .card { background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px; }
+    .card img { width: 100%; border-radius: 8px; border: 1px solid #E2E8F0; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <div class="kicker">Sonder Stock · Decision Advisory</div>
+      <h1>Интерактивный калькулятор Newsvendor</h1>
+      <p>Расчёт оптимального заказа, шкала Critical Ratio, гистограмма прибыли Монте-Карло (P10/P50/P90), корзина SKU и ИИ-помощник для розницы.</p>
+      <a class="btn" href="https://newsvendor-math-kz.streamlit.app/">Открыть калькулятор</a>
+    </section>
+
+    <div class="grid">
+      <div class="card">
+        <strong>Обзор и расчёт</strong>
+        <img src="overview.jpg" alt="Обзор и расчёт в калькуляторе Sonder Stock" />
+      </div>
+      <div class="card">
+        <strong>Сценарии P10 / P50 / P90</strong>
+        <img src="scenarios.jpg" alt="Гистограмма сценариев прибыли Монте-Карло" />
+      </div>
+    </div>
+  </div>
+</body>
+</html>
