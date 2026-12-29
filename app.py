@@ -53,30 +53,65 @@ st.markdown(
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap');
 
-        .stApp {
-            background-color: #F4F5F7;
-            color: #162032;
+        .stApp,
+        [data-testid="stAppViewContainer"] {
+            background-color: #F4F5F7 !important;
+            color: #111827 !important;
             font-family: 'Inter', -apple-system, sans-serif;
+        }
+        header[data-testid="stHeader"] {
+            background-color: #F4F5F7 !important;
+            border-bottom: 1px solid #E2E8F0;
         }
         .block-container {
             max-width: 1160px;
             padding-top: 1.25rem;
             padding-bottom: 3rem;
         }
+
+        /* Сайдбар и контрастные поля ввода */
         section[data-testid="stSidebar"] {
-            background-color: #0F1C2E;
+            background-color: #0F1C2E !important;
             border-right: 1px solid #1E324D;
         }
-        section[data-testid="stSidebar"] * {
-            color: #E5E7EB;
+        section[data-testid="stSidebar"] label,
+        section[data-testid="stSidebar"] p,
+        section[data-testid="stSidebar"] h1,
+        section[data-testid="stSidebar"] h2,
+        section[data-testid="stSidebar"] h3,
+        section[data-testid="stSidebar"] span {
+            color: #E2E8F0 !important;
         }
+        section[data-testid="stSidebar"] div[data-baseweb="input"],
+        section[data-testid="stSidebar"] div[data-baseweb="base-input"] {
+            background-color: #FFFFFF !important;
+            border: 1px solid #CBD5E1 !important;
+            border-radius: 8px !important;
+        }
+        section[data-testid="stSidebar"] input {
+            background-color: #FFFFFF !important;
+            color: #0F1C2E !important;
+            -webkit-text-fill-color: #0F1C2E !important;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 500;
+        }
+        section[data-testid="stSidebar"] [data-testid="stNumberInputStepDown"],
+        section[data-testid="stSidebar"] [data-testid="stNumberInputStepUp"] {
+            background-color: #F1F5F9 !important;
+            color: #0F1C2E !important;
+        }
+        section[data-testid="stSidebar"] [data-testid="stNumberInputStepDown"] svg,
+        section[data-testid="stSidebar"] [data-testid="stNumberInputStepUp"] svg {
+            fill: #0F1C2E !important;
+        }
+
+        /* Hero-блок */
         .hero-box {
             background: linear-gradient(125deg, #0D1B2A 0%, #162B44 62%, #1F3A52 100%);
             border: 1px solid #28415E;
             border-radius: 14px;
             padding: 28px 32px;
             margin-bottom: 18px;
-            color: #FFFFFF;
         }
         .hero-kicker {
             font-family: 'JetBrains Mono', monospace;
@@ -88,7 +123,7 @@ st.markdown(
         }
         .hero-title {
             font-family: 'Cormorant Garamond', Georgia, serif;
-            font-size: 2.35rem;
+            font-size: 2.3rem;
             font-weight: 700;
             line-height: 1.08;
             margin: 0 0 10px 0;
@@ -101,6 +136,8 @@ st.markdown(
             max-width: 720px;
             margin: 0;
         }
+
+        /* Карточки этапов */
         .step-card {
             background: #FFFFFF;
             border: 1px solid #E2E8F0;
@@ -111,7 +148,7 @@ st.markdown(
         }
         .step-num {
             font-family: 'JetBrains Mono', monospace;
-            font-size: 0.75rem;
+            font-size: 0.74rem;
             color: #9A7324;
             font-weight: 600;
         }
@@ -126,6 +163,8 @@ st.markdown(
             color: #475569;
             margin: 0;
         }
+
+        /* Метрики и кнопки */
         [data-testid="stMetric"] {
             background-color: #FFFFFF;
             border: 1px solid #E2E8F0;
@@ -174,12 +213,17 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Быстрые пресеты под разные категории товаров
 st.caption("Готовые сценарии для быстрой проверки:")
 p_cols = st.columns(len(PRESETS))
 for col, name in zip(p_cols, PRESETS.keys()):
     label = f"● {name}" if st.session_state.get("active_preset") == name else name
-    col.button(label, key=f"preset_{name}", use_container_width=True, on_click=apply_preset, args=(name,))
+    col.button(
+        label,
+        key=f"preset_{name}",
+        width="stretch",
+        on_click=apply_preset,
+        args=(name,),
+    )
 
 with st.sidebar:
     st.markdown("### Параметры товара")
@@ -272,7 +316,7 @@ with tab_calc:
         height=390,
         margin=dict(l=20, r=20, t=30, b=20),
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 
 with tab_scenarios:
     order_qty_tab = float(round(metrics["optimal_order"], 1))
@@ -287,7 +331,7 @@ with tab_scenarios:
             ],
         }
     )
-    st.dataframe(df_summary, use_container_width=True, hide_index=True)
+    st.dataframe(df_summary, width="stretch", hide_index=True)
     st.download_button(
         "Скачать CSV (Excel-friendly)",
         data=df_summary.to_csv(index=False, sep=";").encode("utf-8-sig"),
@@ -296,7 +340,21 @@ with tab_scenarios:
     )
 
 with tab_assistant:
-    st.info(
-        "Следующий шаг: подключим сюда авторазбор ваших текущих цифр (сравнение «ваш заказ vs оптимум») "
-        "и опциональный чат с ИИ."
+    delta = order_qty - metrics["optimal_order"]
+    if abs(delta) < 1:
+        verdict = "Текущий дозаказ близок к оптимуму модели Newsvendor."
+    elif delta > 0:
+        verdict = f"Вы заказываете на {delta:.0f} шт. больше оптимума — растёт риск остатков и уценки."
+    else:
+        verdict = f"Вы заказываете на {abs(delta):.0f} шт. меньше оптимума — выше риск упустить спрос."
+
+    st.markdown(f"**Авторазбор:** {verdict}")
+    st.caption(
+        f"Входные данные: цена {price:.0f}, закупка {cost:.0f}, уценка {salvage:.0f}, "
+        f"остаток {stock:.0f}, спрос {mean_d} ± {std_d}."
     )
+    if "GEMINI_API_KEY" not in st.secrets:
+        st.info(
+            "Для живого ИИ-чата добавьте `GEMINI_API_KEY` в Settings → Secrets на Streamlit Cloud. "
+            "Авторазбор выше работает без ключей."
+        )
