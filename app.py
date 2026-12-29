@@ -74,6 +74,10 @@ st.markdown(
             background-color: #0F1C2E !important;
             border-right: 1px solid #1E324D;
         }
+        section[data-testid="stSidebar"] .block-container {
+            padding-left: 1.1rem !important;
+            padding-right: 1.1rem !important;
+        }
         section[data-testid="stSidebar"] label,
         section[data-testid="stSidebar"] p,
         section[data-testid="stSidebar"] h1,
@@ -118,21 +122,25 @@ st.markdown(
             font-size: 0.72rem;
             letter-spacing: 0.12em;
             text-transform: uppercase;
-            color: #D4A24C;
+            color: #D4A24C !important;
+            -webkit-text-fill-color: #D4A24C !important;
             margin-bottom: 8px;
         }
-        .hero-title {
+        .hero-title,
+        .hero-box h1 {
             font-family: 'Cormorant Garamond', Georgia, serif;
             font-size: 2.3rem;
             font-weight: 700;
             line-height: 1.08;
             margin: 0 0 10px 0;
-            color: #FFFFFF;
+            color: #FFFFFF !important;
+            -webkit-text-fill-color: #FFFFFF !important;
         }
         .hero-sub {
             font-size: 0.96rem;
             line-height: 1.5;
-            color: #CBD5E1;
+            color: #CBD5E1 !important;
+            -webkit-text-fill-color: #CBD5E1 !important;
             max-width: 720px;
             margin: 0;
         }
@@ -194,24 +202,34 @@ st.markdown(
             color: #0F1C2E;
             border-color: #C59B43;
         }
-        .hero-box h1,
-.hero-box .hero-title {
-    color: #FFFFFF !important;
-    -webkit-text-fill-color: #FFFFFF !important;
-}
-.hero-box .hero-kicker {
-    color: #D4A24C !important;
-    -webkit-text-fill-color: #D4A24C !important;
-}
-.hero-box .hero-sub {
-    color: #CBD5E1 !important;
-    -webkit-text-fill-color: #CBD5E1 !important;
-}
 
-section[data-testid="stSidebar"] .block-container {
-    padding-left: 1.1rem !important;
-    padding-right: 1.1rem !important;
-}
+        /* Белое поле ввода чата и любые текстовые поля */
+        [data-testid="stChatInput"],
+        [data-testid="stChatInput"] > div,
+        [data-testid="stChatInput"] [data-baseweb="textarea"],
+        [data-testid="stChatInput"] textarea {
+            background-color: #FFFFFF !important;
+            color: #0F1C2E !important;
+            -webkit-text-fill-color: #0F1C2E !important;
+            caret-color: #0F1C2E !important;
+            border-color: #CBD5E1 !important;
+        }
+        [data-testid="stChatInput"] textarea::placeholder {
+            color: #64748B !important;
+            -webkit-text-fill-color: #64748B !important;
+            opacity: 1 !important;
+        }
+        [data-testid="stChatInputSubmitButton"] button {
+            background-color: #0F1C2E !important;
+            color: #FFFFFF !important;
+            border-radius: 8px !important;
+        }
+        [data-testid="stChatMessage"] {
+            background-color: #FFFFFF !important;
+            border: 1px solid #E2E8F0 !important;
+            border-radius: 12px !important;
+            color: #0F1C2E !important;
+        }
     </style>
     """,
     unsafe_allow_html=True,
