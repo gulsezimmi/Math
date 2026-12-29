@@ -38,14 +38,39 @@ PRESETS = {
     },
 }
 
+DEFAULT_SKU_ROWS = [
+    {"SKU": "Фрукты / скоропорт", "Цена": 900.0, "Закупка": 550.0, "Уценка": 100.0, "Остаток": 15.0, "Спрос": 160.0, "Сигма": 45.0},
+    {"SKU": "Обувь / сезон", "Цена": 18000.0, "Закупка": 9500.0, "Уценка": 5500.0, "Остаток": 4.0, "Спрос": 45.0, "Сигма": 16.0},
+    {"SKU": "Базовый товар", "Цена": 1000.0, "Закупка": 600.0, "Уценка": 200.0, "Остаток": 0.0, "Спрос": 120.0, "Сигма": 30.0},
+]
+
 if "price" not in st.session_state:
     st.session_state.update(PRESETS["Базовый ритейл"])
     st.session_state.active_preset = "Базовый ритейл"
+
+if "sku_df" not in st.session_state:
+    st.session_state.sku_df = pd.DataFrame(DEFAULT_SKU_ROWS)
 
 
 def apply_preset(name: str) -> None:
     st.session_state.update(PRESETS[name])
     st.session_state.active_preset = name
+
+
+def extract_profit_samples(sim_result, total_q, price, cost, salvage, mean_d, std_d, n_sim=2000):
+    if isinstance(sim_result, dict) and isinstance(sim_result.get("profits"), (list, np.ndarray)):
+        profits = np.asarray(sim_result["profits"], dtype=float)
+        leftovers = np.asarray(sim_result.get("leftovers", np.maximum(total_q - np.random.normal(mean_d, std_d, len(profits)), 0)), dtype=float)
+        shortages = np.asarray(sim_result.get("shortages", np.maximum(np.random.normal(mean_d, std_d, len(profits)) - total_q, 0)), dtype=float)
+        return profits, leftovers, shortages
+
+    rng = np.random.default_rng(42)
+    demands = np.maximum(rng.normal(mean_d, max(std_d, 1e-6), n_sim), 0.0)
+    sold = np.minimum(total_q, demands)
+    leftover = np.maximum(total_q - demands, 0.0)
+    shortage = np.maximum(demands - total_q, 0.0)
+    profits = sold * price + leftover * salvage - total_q * cost
+    return profits, leftover, shortage
 
 
 st.markdown(
@@ -64,12 +89,12 @@ st.markdown(
             border-bottom: 1px solid #E2E8F0;
         }
         .block-container {
-            max-width: 1160px;
+            max-width: 1180px;
             padding-top: 1.25rem;
             padding-bottom: 3rem;
         }
 
-        /* Сайдбар и контрастные поля ввода */
+        /* Сайдбар */
         section[data-testid="stSidebar"] {
             background-color: #0F1C2E !important;
             border-right: 1px solid #1E324D;
@@ -109,7 +134,7 @@ st.markdown(
             fill: #0F1C2E !important;
         }
 
-        /* Hero-блок */
+        /* Hero */
         .hero-box {
             background: linear-gradient(125deg, #0D1B2A 0%, #162B44 62%, #1F3A52 100%);
             border: 1px solid #28415E;
@@ -145,8 +170,9 @@ st.markdown(
             margin: 0;
         }
 
-        /* Карточки этапов */
-        .step-card {
+        /* Карточки */
+        .step-card,
+        .delta-card {
             background: #FFFFFF;
             border: 1px solid #E2E8F0;
             border-top: 3px solid #C59B43;
@@ -171,8 +197,19 @@ st.markdown(
             color: #475569;
             margin: 0;
         }
+        .cr-track {
+            width: 100%;
+            height: 10px;
+            background: #E2E8F0;
+            border-radius: 999px;
+            overflow: hidden;
+            margin: 8px 0 6px 0;
+        }
+        .cr-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #0F1C2E 0%, #C59B43 100%);
+        }
 
-        /* Метрики и кнопки */
         [data-testid="stMetric"] {
             background-color: #FFFFFF;
             border: 1px solid #E2E8F0;
@@ -203,7 +240,7 @@ st.markdown(
             border-color: #C59B43;
         }
 
-        /* Белое поле ввода чата и любые текстовые поля */
+        /* Белое поле ввода чата */
         [data-testid="stChatInput"],
         [data-testid="stChatInput"] > div,
         [data-testid="stChatInput"] [data-baseweb="textarea"],
@@ -274,9 +311,12 @@ with st.sidebar:
     std_d = st.slider("Разброс (σ)", 1, 200, key="std_d", step=5)
 
 metrics = calc_newsvendor(price, cost, salvage, mean_d, std_d, stock)
+cu = max(price - cost, 0.0)
+co = max(cost - salvage, 0.0)
+critical_ratio = (cu / (cu + co)) if (cu + co) > 0 else 0.5
 
-tab_calc, tab_scenarios, tab_assistant = st.tabs(
-    ["Обзор и расчёт", "Сценарии и экспорт", "Помощник"]
+tab_calc, tab_scenarios, tab_portfolio, tab_assistant = st.tabs(
+    ["Обзор и расчёт", "Сценарии и экспорт", "Корзина SKU", "Помощник"]
 )
 
 with tab_calc:
@@ -309,7 +349,10 @@ with tab_calc:
         step=1.0,
     )
 
+    sim_opt = simulate_scenarios(metrics["optimal_total_stock"], price, cost, salvage, mean_d, std_d)
     sim = simulate_scenarios(order_qty + stock, price, cost, salvage, mean_d, std_d)
+    profit_delta = sim["mean_profit"] - sim_opt["mean_profit"]
+    qty_delta = order_qty - metrics["optimal_order"]
 
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Рекомендуемый дозаказ", f"{metrics['optimal_order']:.0f} шт.")
@@ -319,6 +362,37 @@ with tab_calc:
         "Порог на ед.",
         "∞" if np.isinf(metrics["break_even_units"]) else f"{metrics['break_even_units']:.1f} шт.",
     )
+
+    d_col1, d_col2 = st.columns([1.2, 1])
+    with d_col1:
+        sign_q = "+" if qty_delta > 0 else ""
+        sign_p = "+" if profit_delta > 0 else ""
+        st.markdown(
+            f"""
+            <div class="delta-card">
+                <div class="step-num">План vs Оптимум</div>
+                <div class="step-title">Отклонение по заказу: {sign_q}{qty_delta:.0f} шт.</div>
+                <p class="step-desc">
+                    Изменение ожидаемой прибыли относительно оптимума:
+                    <b>{sign_p}{profit_delta:,.0f}</b>
+                </p>
+            </div>
+            """.replace(",", " "),
+            unsafe_allow_html=True,
+        )
+    with d_col2:
+        regime = "Склонность к запасу" if critical_ratio >= 0.5 else "Контроль списаний"
+        st.markdown(
+            f"""
+            <div class="delta-card">
+                <div class="step-num">Critical Ratio · {critical_ratio:.2f}</div>
+                <div class="step-title">{regime}</div>
+                <div class="cr-track"><div class="cr-fill" style="width:{critical_ratio*100:.1f}%"></div></div>
+                <p class="step-desc">Cu = {cu:.0f} · Co = {co:.0f}</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     grid_q = np.linspace(0, max(mean_d * 2.2, 60), 60)
     expected_profits = [
@@ -349,31 +423,134 @@ with tab_calc:
         font=dict(color="#0F1C2E", family="Inter, sans-serif"),
         xaxis=dict(title="Итоговый запас (шт.)", gridcolor="#EEF2F6"),
         yaxis=dict(title="Средняя прибыль", gridcolor="#EEF2F6"),
-        height=390,
+        height=380,
         margin=dict(l=20, r=20, t=30, b=20),
     )
     st.plotly_chart(fig, width="stretch")
 
+profits_arr, leftovers_arr, shortages_arr = extract_profit_samples(
+    sim, order_qty + stock, price, cost, salvage, mean_d, std_d
+)
+p10, p50, p90 = np.percentile(profits_arr, [10, 50, 90])
+prob_loss = float(np.mean(profits_arr < 0) * 100)
+prob_shortage = float(np.mean(shortages_arr > 0) * 100)
+
 with tab_scenarios:
-    order_qty_tab = float(round(metrics["optimal_order"], 1))
-    sim_tab = simulate_scenarios(order_qty_tab + stock, price, cost, salvage, mean_d, std_d)
+    r1, r2, r3 = st.columns(3)
+    r1.metric("Вероятность убытка", f"{prob_loss:.1f}%")
+    r2.metric("Вероятность дефицита", f"{prob_shortage:.1f}%")
+    r3.metric("Медиана прибыли (P50)", f"{p50:,.0f}".replace(",", " "))
+
+    hist = go.Figure()
+    hist.add_trace(
+        go.Histogram(
+            x=profits_arr,
+            nbinsx=40,
+            marker_color="#0F1C2E",
+            opacity=0.85,
+            name="Симуляции",
+        )
+    )
+    for val, label, color in [
+        (p10, "P10", "#B91C1C"),
+        (p50, "P50", "#C59B43"),
+        (p90, "P90", "#0F766E"),
+    ]:
+        hist.add_vline(x=val, line_dash="dash", line_color=color, annotation_text=label)
+    hist.update_layout(
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FFFFFF",
+        font=dict(color="#0F1C2E", family="Inter, sans-serif"),
+        xaxis=dict(title="Прибыль в сценарии", gridcolor="#EEF2F6"),
+        yaxis=dict(title="Число реализаций", gridcolor="#EEF2F6"),
+        height=350,
+        margin=dict(l=20, r=20, t=28, b=20),
+    )
+    st.plotly_chart(hist, width="stretch")
+
     df_summary = pd.DataFrame(
         {
-            "Сценарий": ["Пессимистичный (P10)", "Базовый (P50)", "Оптимистичный (P90)"],
-            "Прибыль": [
-                round(sim_tab["p10_profit"], 0),
-                round(sim_tab["p50_profit"], 0),
-                round(sim_tab["p90_profit"], 0),
+            "Метрика": [
+                "Цена продажи",
+                "Цена закупки",
+                "Уценка",
+                "Остаток",
+                "Средний спрос",
+                "Сигма",
+                "Оптимальный дозаказ",
+                "Critical Ratio",
+                "P10 прибыли",
+                "P50 прибыли",
+                "P90 прибыли",
+                "Вероятность убытка (%)",
+                "Вероятность дефицита (%)",
+            ],
+            "Значение": [
+                price,
+                cost,
+                salvage,
+                stock,
+                mean_d,
+                std_d,
+                round(metrics["optimal_order"], 1),
+                round(critical_ratio, 3),
+                round(p10, 0),
+                round(p50, 0),
+                round(p90, 0),
+                round(prob_loss, 1),
+                round(prob_shortage, 1),
             ],
         }
     )
     st.dataframe(df_summary, width="stretch", hide_index=True)
     st.download_button(
-        "Скачать CSV (Excel-friendly)",
+        "Скачать полный отчёт CSV",
         data=df_summary.to_csv(index=False, sep=";").encode("utf-8-sig"),
-        file_name="scenarios.csv",
+        file_name="sonder_stock_report.csv",
         mime="text/csv",
     )
+
+with tab_portfolio:
+    st.markdown("Отредактируйте таблицу позиций — ниже пересчитаются бюджет и ожидаемые списания.")
+    edited_df = st.data_editor(
+        st.session_state.sku_df,
+        num_rows="dynamic",
+        width="stretch",
+        key="sku_editor",
+    )
+
+    rows = []
+    for _, row in edited_df.iterrows():
+        sku_name = str(row.get("SKU", "SKU"))
+        p = float(row.get("Цена", 0.0) or 0.0)
+        c = float(row.get("Закупка", 0.0) or 0.0)
+        s = float(row.get("Уценка", 0.0) or 0.0)
+        st_q = float(row.get("Остаток", 0.0) or 0.0)
+        m_d = float(row.get("Спрос", 0.0) or 0.0)
+        sd = float(row.get("Сигма", 1.0) or 1.0)
+        if p <= 0 or m_d <= 0:
+            continue
+        m_res = calc_newsvendor(p, c, s, m_d, sd, st_q)
+        ord_q = max(m_res["optimal_order"], 0.0)
+        s_res = simulate_scenarios(ord_q + st_q, p, c, s, m_d, sd)
+        rows.append(
+            {
+                "SKU": sku_name,
+                "Дозаказ (шт.)": round(ord_q, 0),
+                "Бюджет закупки": round(ord_q * c, 0),
+                "Ож. прибыль": round(s_res["mean_profit"], 0),
+                "Ож. остаток (шт.)": round(s_res["mean_leftover"], 1),
+                "Ож. списание": round(s_res["mean_leftover"] * max(c - s, 0.0), 0),
+            }
+        )
+
+    if rows:
+        res_df = pd.DataFrame(rows)
+        k1, k2, k3 = st.columns(3)
+        k1.metric("Суммарный бюджет закупки", f"{res_df['Бюджет закупки'].sum():,.0f}".replace(",", " "))
+        k2.metric("Суммарная ож. прибыль", f"{res_df['Ож. прибыль'].sum():,.0f}".replace(",", " "))
+        k3.metric("Ожидаемые потери на остатках", f"{res_df['Ож. списание'].sum():,.0f}".replace(",", " "))
+        st.dataframe(res_df, width="stretch", hide_index=True)
 
 with tab_assistant:
     delta = order_qty - metrics["optimal_order"]
@@ -387,7 +564,7 @@ with tab_assistant:
     st.markdown(f"**Авторазбор:** {verdict}")
     st.caption(
         f"Входные данные: цена {price:.0f}, закупка {cost:.0f}, уценка {salvage:.0f}, "
-        f"остаток {stock:.0f}, спрос {mean_d} ± {std_d}."
+        f"остаток {stock:.0f}, спрос {mean_d} ± {std_d}, CR={critical_ratio:.2f}."
     )
 
     api_key = st.secrets.get("GEMINI_API_KEY", "")
@@ -399,6 +576,16 @@ with tab_assistant:
     else:
         if "assistant_messages" not in st.session_state:
             st.session_state.assistant_messages = []
+
+        role_col, clear_col = st.columns([3, 1])
+        role_mode = role_col.radio(
+            "Режим помощника",
+            ["Аналитик магазина", "Экзаменатор жюри"],
+            horizontal=True,
+        )
+        if clear_col.button("Очистить историю", width="stretch"):
+            st.session_state.assistant_messages = []
+            st.rerun()
 
         q_cols = st.columns(3)
         quick_prompts = [
@@ -423,11 +610,16 @@ with tab_assistant:
             with st.chat_message("user"):
                 st.markdown(prompt)
 
+            role_instruction = (
+                "Ты аналитик розницы: давай конкретные шаги по закупке, остаткам и уценке."
+                if role_mode == "Аналитик магазина"
+                else "Ты строгий член жюри: задавай каверзные вопросы про допущения модели и проверяй логику."
+            )
             context = (
-                f"Параметры: цена={price}, закупка={cost}, уценка={salvage}, "
-                f"остаток={stock}, спрос={mean_d}±{std_d}, дозаказ={order_qty}, "
-                f"оптимум={metrics['optimal_order']:.0f}, ср.прибыль={sim['mean_profit']:.0f}, "
-                f"ср.остаток={sim['mean_leftover']:.1f}."
+                f"Параметры: цена={price}, закупка={cost}, уценка={salvage}, остаток={stock}, "
+                f"спрос={mean_d}±{std_d}, CR={critical_ratio:.2f}, дозаказ={order_qty}, "
+                f"оптимум={metrics['optimal_order']:.0f}, P10={p10:.0f}, P50={p50:.0f}, P90={p90:.0f}, "
+                f"P(убыток)={prob_loss:.1f}%."
             )
             try:
                 from google import genai
@@ -436,8 +628,8 @@ with tab_assistant:
                 resp = client.models.generate_content(
                     model="gemini-2.5-flash",
                     contents=(
-                        "Ты аналитик по управлению запасами. Отвечай кратко и по делу на русском. "
-                        f"Контекст расчёта: {context}\nВопрос: {prompt}"
+                        f"{role_instruction} Отвечай кратко и по делу на русском.\n"
+                        f"Контекст: {context}\nВопрос: {prompt}"
                     ),
                 )
                 reply = resp.text or "Не удалось получить текст ответа."
