@@ -194,6 +194,24 @@ st.markdown(
             color: #0F1C2E;
             border-color: #C59B43;
         }
+        .hero-box h1,
+.hero-box .hero-title {
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
+.hero-box .hero-kicker {
+    color: #D4A24C !important;
+    -webkit-text-fill-color: #D4A24C !important;
+}
+.hero-box .hero-sub {
+    color: #CBD5E1 !important;
+    -webkit-text-fill-color: #CBD5E1 !important;
+}
+
+section[data-testid="stSidebar"] .block-container {
+    padding-left: 1.1rem !important;
+    padding-right: 1.1rem !important;
+}
     </style>
     """,
     unsafe_allow_html=True,
